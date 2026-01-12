@@ -1,0 +1,300 @@
+# ============================================================================
+# Python
+# ============================================================================
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Translations
+*.mo
+*.pot
+
+# Virtual environments
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# ============================================================================
+# Deep Learning / PyTorch
+# ============================================================================
+# Model weights and checkpoints
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.pb
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.tar
+checkpoint.pth.tar
+
+# Checkpoint directories
+checkpoints/
+checkpoints_*/
+saved_models/
+weights/
+models/weights/
+
+# TensorBoard logs
+tensorboard/
+runs/
+logs/
+tf_logs/
+lightning_logs/
+
+# Training outputs
+output/
+outputs/
+results/
+experiments/
+
+# ============================================================================
+# Data & Media Files
+# ============================================================================
+# Video files
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.flv
+*.wmv
+*.webm
+*.m4v
+
+# Image files (uncomment if needed)
+# *.jpg
+# *.jpeg
+# *.png
+# *.gif
+# *.bmp
+# *.tiff
+# *.ico
+
+# Audio files
+*.mp3
+*.wav
+*.flac
+*.aac
+
+# Large data files
+*.zip
+*.rar
+*.7z
+*.gz
+*.bz2
+*.xz
+
+# Datasets (uncomment specific ones if needed)
+# data/
+# dataset/
+# datasets/
+bdd100k_format/
+*.json.gz
+
+# Inference outputs
+inference/output_*/
+inference/videos/
+inference/tmp/
+
+# Temporary files
+tmp/
+temp/
+cache/
+.cache/
+
+# ============================================================================
+# IDE & Editor
+# ============================================================================
+# VS Code
+.vscode/
+.history/
+*.code-workspace
+
+# PyCharm
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb
+!example*.ipynb
+!demo*.ipynb
+!tutorial*.ipynb
+
+# Vim
+*.swp
+*.swo
+*~
+.vim/
+
+# Emacs
+*~
+\#*\#
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# ============================================================================
+# Operating System
+# ============================================================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+__MACOSX/
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# Linux
+.directory
+.Trash-*
+.nfs*
+
+# ============================================================================
+# Environment & Secrets
+# ============================================================================
+.env
+.env.local
+.env.*.local
+.envrc
+*.key
+*.pem
+*.cert
+secrets/
+secret.txt
+
+# ============================================================================
+# Logs & Debugging
+# ============================================================================
+*.log
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ============================================================================
+# Git
+# ============================================================================
+*.orig
+*.rej
+*.patch
+
+# ============================================================================
+# Project Specific
+# ============================================================================
+# Keep only the latest/best model (uncomment to track specific models)
+# !checkpoints_curb_small/model_99.pth
+# !checkpoints_curb_nano/model_best.pth
+
+# Wandb (if using Weights & Biases)
+wandb/
+
+# MLflow
+mlruns/
+
+# DVC
+.dvc/
+*.dvc
+
+# ============================================================================
+# Keep These Files (Exceptions)
+# ============================================================================
+# Keep empty directories with .gitkeep
+!.gitkeep
+
+# Keep requirements and config files
+!requirements.txt
+!requirements-*.txt
+!setup.py
+!setup.cfg
+!pyproject.toml
+!*.yaml
+!*.yml
+!*.json
+!*.toml
+
+# Keep documentation
+!README.md
+!README_*.md
+!LICENSE
+!CONTRIBUTING.md
+!CHANGELOG.md
+!*.rst
+
+# Keep example/demo images/videos (small ones for documentation)
+!inference/images/*.jpg
+!inference/images/*.png
+!docs/images/
+!assets/
+

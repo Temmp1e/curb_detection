@@ -11,6 +11,21 @@ PyTorch 权重文件（.pth）转换为 ONNX 格式，以便在 ONNX Runtime 等
                              --config small \
                              --output model_99.onnx
 
+nano 模型:
+  python convert_to_onnx.py --weight checkpoints_curb_nano/model_99.pth \
+                             --config nano \
+                             --output model_99.onnx
+
+medium 模型:
+  python convert_to_onnx.py --weight checkpoints_curb_medium/model_99.pth \
+                             --config medium \
+                             --output model_99.onnx
+
+large 模型:
+  python convert_to_onnx.py --weight checkpoints_curb_large/model_99.pth \
+                             --config large \
+                             --output model_99.onnx
+
 作者: TwinLiteNetPlus
 遵循: Google Python Style Guide
 """
@@ -81,6 +96,11 @@ def parse_arguments():
       action='store_true',
       default=True,
       help='是否验证转换后的 ONNX 模型')
+  
+  parser.add_argument(
+      '--dynamic-batch',
+      action='store_true',
+      help='是否使用动态 batch size（默认使用固定 batch=1）')
   
   return parser.parse_args()
 
@@ -153,7 +173,7 @@ def load_weights(model, weight_path):
   return model
 
 
-def export_to_onnx(model, output_path, img_size, opset_version):
+def export_to_onnx(model, output_path, img_size, opset_version, dynamic_batch=False):
   """将 PyTorch 模型导出为 ONNX 格式。
 
   Args:
@@ -161,6 +181,7 @@ def export_to_onnx(model, output_path, img_size, opset_version):
     output_path (str): 输出 ONNX 文件的路径。
     img_size (int): 输入图像尺寸。
     opset_version (int): ONNX opset 版本。
+    dynamic_batch (bool): 是否使用动态 batch size。
 
   Raises:
     RuntimeError: 如果导出过程失败。
@@ -174,11 +195,16 @@ def export_to_onnx(model, output_path, img_size, opset_version):
   input_names = ['input']
   output_names = ['output']
   
-  # 动态轴配置：batch 维度动态，H/W 固定
-  dynamic_axes = {
-      'input': {0: 'batch_size'},   # 第 0 维（batch）动态
-      'output': {0: 'batch_size'}   # 第 0 维（batch）动态
-  }
+  # 动态轴配置
+  if dynamic_batch:
+    # batch 维度动态，H/W 固定
+    dynamic_axes = {
+        'input': {0: 'batch_size'},   # 第 0 维（batch）动态
+        'output': {0: 'batch_size'}   # 第 0 维（batch）动态
+    }
+  else:
+    # 完全固定（包括 batch=1）
+    dynamic_axes = None
   
   try:
     torch.onnx.export(
@@ -196,9 +222,15 @@ def export_to_onnx(model, output_path, img_size, opset_version):
     
     print(f'✓ ONNX 模型已导出至: {output_path}')
     print(f'  - 输入名称: {input_names[0]}')
-    print(f'  - 输入形状: [batch_size, 3, {img_size}, {img_size}]')
+    if dynamic_batch:
+      print(f'  - 输入形状: [batch_size, 3, {img_size}, {img_size}] (动态 batch)')
+    else:
+      print(f'  - 输入形状: [1, 3, {img_size}, {img_size}] (固定 batch)')
     print(f'  - 输出名称: {output_names[0]}')
-    print(f'  - 输出形状: [batch_size, 2, {img_size}, {img_size}]')
+    if dynamic_batch:
+      print(f'  - 输出形状: [batch_size, 2, {img_size}, {img_size}] (动态 batch)')
+    else:
+      print(f'  - 输出形状: [1, 2, {img_size}, {img_size}] (固定 batch)')
     print(f'  - Opset 版本: {opset_version}')
     
   except Exception as e:
@@ -303,6 +335,7 @@ def main():
   print(f'输入权重: {args.weight}')
   print(f'输出路径: {args.output}')
   print(f'输入尺寸: {args.img_size}x{args.img_size}')
+  print(f'Batch 模式: {"动态 batch" if args.dynamic_batch else "固定 batch=1"}')
   print(f'Opset 版本: {args.opset}')
   print('=' * 60)
   
@@ -325,7 +358,7 @@ def main():
   # 4. 导出为 ONNX
   print('\n[4/5] 导出 ONNX 模型...')
   with torch.no_grad():
-    export_to_onnx(model, args.output, args.img_size, args.opset)
+    export_to_onnx(model, args.output, args.img_size, args.opset, args.dynamic_batch)
   
   # 5. 验证和简化（可选）
   print('\n[5/5] 后处理...')
@@ -353,8 +386,14 @@ def main():
   print(f'# 加载模型')
   print(f'session = ort.InferenceSession("{args.output}")')
   print('')
-  print(f'# 准备输入（假设 batch_size=1）')
-  print(f'input_data = np.random.randn(1, 3, {args.img_size}, {args.img_size}).astype(np.float32)')
+  if args.dynamic_batch:
+    print(f'# 准备输入（支持动态 batch）')
+    print(f'input_data = np.random.randn(1, 3, {args.img_size}, {args.img_size}).astype(np.float32)  # batch=1')
+    print(f'# 或者 batch=4:')
+    print(f'# input_data = np.random.randn(4, 3, {args.img_size}, {args.img_size}).astype(np.float32)')
+  else:
+    print(f'# 准备输入（固定 batch=1）')
+    print(f'input_data = np.random.randn(1, 3, {args.img_size}, {args.img_size}).astype(np.float32)')
   print('')
   print(f'# 推理')
   print(f'outputs = session.run(None, {{"input": input_data}})')

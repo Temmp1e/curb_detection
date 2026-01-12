@@ -11,7 +11,8 @@ echo -e "${GREEN}  TensorBoard 可视化启动脚本${NC}"
 echo -e "${GREEN}========================================${NC}"
 
 # 检查训练日志目录是否存在
-LOG_DIR="./checkpoints_curb_small/tensorboard"
+LOG_DIR="./checkpoints_curb_nano/tensorboard"
+# LOG_DIR="./checkpoints_curb_small/tensorboard"
 if [ ! -d "$LOG_DIR" ]; then
     echo -e "${YELLOW}警告: 日志目录不存在: $LOG_DIR${NC}"
     echo "请先运行训练脚本生成日志"
