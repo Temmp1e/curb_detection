@@ -13,6 +13,35 @@ from loss import SigleLoss
 from utils import train, val_one, netParams, save_checkpoint, poly_lr_scheduler
 import BDD100K
 
+'''
+CUDA_VISIBLE_DEVICES=4 nohup python train_singletask.py \
+    --task LL \
+    --resume ../tmp/small.pth \
+    --config small \
+    --batch_size 16 \
+    --max_epochs 100 \
+    --num_workers 12 \
+    --savedir ./checkpoints/checkpoints_curb_small_v3 \
+    --hyp ./hyperparameters/twinlitev2_hyper.yaml \
+    --ema \
+    --warmup_epochs 0 \
+    --verbose > ./nohup_logs/train_small_v3.log 2>&1 &
+
+large:
+CUDA_VISIBLE_DEVICES=4 nohup python train_singletask.py \
+    --task LL \
+    --resume ../tmp/large.pth \
+    --config large \
+    --batch_size 16 \
+    --max_epochs 100 \
+    --num_workers 12 \
+    --savedir ./checkpoints/checkpoints_curb_large_constant_lr_v3 \
+    --hyp ./hyperparameters/twinlitev2_hyper.yaml \
+    --constant_lr True \
+    --ema \
+    --verbose > ./nohup_logs/train_large_constant_lr_v3.log 2>&1 &
+'''
+
 class ModelEMA:
     """Exponential Moving Average (EMA) for model parameters"""
     def __init__(self, model, decay=0.9999, updates=0):
@@ -43,10 +72,26 @@ def train_net(args, hyp):
     # if num_gpus > 1:
     #     model = torch.nn.DataParallel(model)
     
+    # 冻结 backbone (encoder) 策略
+    # freeze_epochs: 0=不冻结, -1=永久冻结, >0=冻结指定epoch数后解冻
+    backbone_frozen = False
+    if args.freeze_epochs != 0:
+        for param in model.encoder.parameters():
+            param.requires_grad = False
+        backbone_frozen = True
+        if args.freeze_epochs == -1:
+            print('Backbone (encoder) is frozen permanently.')
+        else:
+            print(f'Backbone (encoder) is frozen for first {args.freeze_epochs} epochs.')
+    
     os.makedirs(args.savedir, exist_ok=True)  # Ensure save directory exists
     
     # Initialize TensorBoard writer for training visualization
-    tensorboard_dir = os.path.join(args.savedir, 'tensorboard')
+    # If run_name is provided, use it as subdirectory for easier comparison
+    if args.run_name:
+        tensorboard_dir = os.path.join(args.savedir, 'tensorboard', args.run_name)
+    else:
+        tensorboard_dir = os.path.join(args.savedir, 'tensorboard')
     writer = SummaryWriter(log_dir=tensorboard_dir)
     print(f'TensorBoard logs will be saved to: {tensorboard_dir}')
     
@@ -63,12 +108,20 @@ def train_net(args, hyp):
         model = model.cuda()
         cudnn.benchmark = True
     
-    print(f'Total network parameters: {netParams(model)}')
+    total_params = netParams(model)
+    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f'Total network parameters: {total_params}')
+    print(f'Trainable parameters: {trainable_params}')
     
     criteria = SigleLoss(hyp,task=args.task)
     start_epoch = 0
     lr = hyp['lr']
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, betas=(hyp['momentum'], 0.999), eps=hyp['eps'], weight_decay=hyp['weight_decay'])
+    # 只优化 requires_grad=True 的参数
+    optimizer = torch.optim.AdamW(
+        filter(lambda p: p.requires_grad, model.parameters()),
+        lr=lr, betas=(hyp['momentum'], 0.999), eps=hyp['eps'], 
+        weight_decay=hyp['weight_decay']
+    )
     
     ema = ModelEMA(model) if use_ema else None
     
@@ -90,6 +143,21 @@ def train_net(args, hyp):
     scaler = torch.cuda.amp.GradScaler()
     
     for epoch in range(start_epoch, args.max_epochs):
+        # 检查是否需要解冻 backbone (freeze_epochs > 0 时才会解冻)
+        if backbone_frozen and args.freeze_epochs > 0 and epoch >= args.freeze_epochs:
+            for param in model.encoder.parameters():
+                param.requires_grad = True
+            backbone_frozen = False
+            # 重建优化器以包含所有参数
+            optimizer = torch.optim.AdamW(
+                model.parameters(),
+                lr=hyp['lr'], betas=(hyp['momentum'], 0.999), 
+                eps=hyp['eps'], weight_decay=hyp['weight_decay']
+            )
+            trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+            print(f'Backbone (encoder) is now unfrozen at epoch {epoch}.')
+            print(f'Trainable parameters: {trainable_params}')
+        
         model_file_name = os.path.join(args.savedir, f'model_{epoch}.pth')
         poly_lr_scheduler(args, hyp, optimizer, epoch)
         for param_group in optimizer.param_groups:
@@ -104,7 +172,9 @@ def train_net(args, hyp):
                    args.verbose, ema if use_ema else None, writer=writer)
         
         model.eval()
-        segment_results = val_one(valLoader, ema.ema if use_ema else model, args=args)
+        segment_results, val_loss_results = val_one(
+            valLoader, ema.ema if use_ema else model, args=args, criterion=criteria
+        )
         
         # Log validation metrics to TensorBoard
         if args.task == "DA":
@@ -117,6 +187,12 @@ def train_net(args, hyp):
             writer.add_scalar('Val/Accuracy', segment_results[0], epoch)
             writer.add_scalar('Val/IoU', segment_results[1], epoch)
             writer.add_scalar('Val/mIoU', segment_results[2], epoch)
+        
+        # Log validation loss to TensorBoard
+        print(f"Val Loss: TverskyLoss({val_loss_results[0]:.4f}) FocalLoss({val_loss_results[1]:.4f}) TotalLoss({val_loss_results[2]:.4f})")
+        writer.add_scalar('Val/TverskyLoss', val_loss_results[0], epoch)
+        writer.add_scalar('Val/FocalLoss', val_loss_results[1], epoch)
+        writer.add_scalar('Val/TotalLoss', val_loss_results[2], epoch)
         
         torch.save(ema.ema.state_dict(), model_file_name) if use_ema else torch.save(model.state_dict(), model_file_name)
         
@@ -145,6 +221,9 @@ if __name__ == '__main__':
     parser.add_argument('--config', default='nano', help='Model configuration')
     parser.add_argument('--verbose', action='store_true', help='Enable verbose logging')
     parser.add_argument('--ema', action='store_true', help='Use Exponential Moving Average (EMA)')
+    parser.add_argument('--run_name', type=str, default='', help='Name for this training run (for TensorBoard)')
+    parser.add_argument('--freeze_epochs', type=int, default=0, 
+                        help='Number of epochs to freeze backbone. 0=no freeze, -1=freeze forever')
     args = parser.parse_args()
     
     with open(args.hyp, errors='ignore') as f:

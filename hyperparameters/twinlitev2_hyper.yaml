@@ -1,11 +1,13 @@
-lr: 0.0005 #Initial learning rate
+lr: 0.0001 #Initial learning rate
+warmup_epochs: 3 #Number of warmup epochs for linear warmup
+constant_lr: False #True=constant lr, False=use scheduler (warmup+poly decay)
 alpha1: 0.7 #seg_tver_da 
 gamma1: 1.33333333333 #seg_tver_da 
 alpha2: 0.9 #seg_tver_ll
 gamma2: 1.33333333333 #seg_tver_ll
 alpha3: 0.25 #seg_focal alpha
 gamma3: 2.0 #seg_focal gamma
-weight_decay: 0.0005  # optimizer weight decay 
+weight_decay: 0.0001  # optimizer weight decay 
 momentum: 0.9  #AdamW optimizer for  beta1
 eps: 0.00000001 #eps
 ######################Augmentation

@@ -55,7 +55,41 @@ class AverageMeter(object):
         self.avg = self.sum / self.count if self.count != 0 else 0
 
 def poly_lr_scheduler(args, hyp, optimizer, epoch, power=1.5):
-    lr = round(hyp['lr'] * (1 - epoch / args.max_epochs) ** power, 8)
+    """带有 warmup 的多项式学习率调度器。
+    
+    Args:
+        args: 训练参数，包含 max_epochs
+        hyp: 超参数字典，包含 lr 和可选的 warmup_epochs, constant_lr
+        optimizer: 优化器
+        epoch: 当前 epoch
+        power: 多项式衰减的幂次，默认 1.5
+    
+    Returns:
+        lr: 当前学习率
+    
+    配置说明:
+        constant_lr: True=恒定学习率, False=使用调度器（默认）
+        warmup_epochs: warmup 的 epoch 数（constant_lr=True 时忽略）
+    """
+    # 恒定学习率模式
+    if hyp.get('constant_lr', False):
+        lr = hyp['lr']
+        for param_group in optimizer.param_groups:
+            param_group['lr'] = lr
+        return lr
+    
+    warmup_epochs = hyp.get('warmup_epochs', 0)
+    
+    if epoch < warmup_epochs:
+        # Warmup 阶段：线性增加学习率
+        lr = hyp['lr'] * (epoch + 1) / warmup_epochs
+    else:
+        # Poly 衰减阶段
+        effective_epoch = epoch - warmup_epochs
+        effective_max_epochs = args.max_epochs - warmup_epochs
+        lr = hyp['lr'] * (1 - effective_epoch / effective_max_epochs) ** power
+    
+    lr = round(lr, 8)
     for param_group in optimizer.param_groups:
         param_group['lr'] = lr
     return lr
@@ -195,36 +229,54 @@ def val(val_loader = None, model = None, half = False, args=None):
 
 
 @torch.no_grad()
-def val_one(val_loader = None, model = None, half = False, args=None):
-
+def val_one(val_loader=None, model=None, half=False, args=None, criterion=None):
+    """验证模型并计算指标和 loss。
+    
+    Args:
+        val_loader: 验证数据加载器
+        model: 模型
+        half: 是否使用半精度
+        args: 参数
+        criterion: 损失函数（可选，用于计算验证 loss）
+    
+    Returns:
+        segment_result: (accuracy, IoU, mIoU)
+        loss_result: (tversky_loss, focal_loss, total_loss) 或 None
+    """
     model.eval()
 
-    RE=SegmentationMetric(2)
+    RE = SegmentationMetric(2)
 
     acc_seg = AverageMeter()
     IoU_seg = AverageMeter()
     mIoU_seg = AverageMeter()
+    
+    # Loss meters
+    tversky_loss_meter = AverageMeter()
+    focal_loss_meter = AverageMeter()
+    total_loss_meter = AverageMeter()
 
     total_batches = len(val_loader)
     pbar = enumerate(val_loader)
     if args.verbose:
         pbar = tqdm(pbar, total=total_batches)
-    for i, (_,input, target) in pbar:
+    for i, (_, input, target) in pbar:
         input = input.cuda().half() / 255.0 if half else input.cuda().float() / 255.0
-        
-        input_var = input
-        target_var = target
 
-        # run the mdoel
+        # run the model
         with torch.no_grad():
-            output = model(input_var)
+            output = model(input)
+            
+            # 计算验证 loss
+            if criterion is not None:
+                focal_loss, tversky_loss, loss = criterion(output, target)
+                tversky_loss_meter.update(tversky_loss, input.size(0))
+                focal_loss_meter.update(focal_loss, input.size(0))
+                total_loss_meter.update(loss.item(), input.size(0))
 
-
-
-
-        _,predict=torch.max(output, 1)
-        predict = predict[:,12:-12]
-        _,gt=torch.max(target, 1)
+        _, predict = torch.max(output, 1)
+        predict = predict[:, 12:-12]
+        _, gt = torch.max(target, 1)
         
         RE.reset()
         RE.addBatch(predict.cpu(), gt.cpu())
@@ -233,12 +285,16 @@ def val_one(val_loader = None, model = None, half = False, args=None):
         IoU = RE.IntersectionOverUnion()
         mIoU = RE.meanIntersectionOverUnion()
 
-        acc_seg.update(acc,input.size(0))
-        IoU_seg.update(IoU,input.size(0))
-        mIoU_seg.update(mIoU,input.size(0))
+        acc_seg.update(acc, input.size(0))
+        IoU_seg.update(IoU, input.size(0))
+        mIoU_seg.update(mIoU, input.size(0))
 
-
-    segment_result = (acc_seg.avg,IoU_seg.avg,mIoU_seg.avg)
+    segment_result = (acc_seg.avg, IoU_seg.avg, mIoU_seg.avg)
+    
+    # 返回 loss 结果（如果计算了的话）
+    if criterion is not None:
+        loss_result = (tversky_loss_meter.avg, focal_loss_meter.avg, total_loss_meter.avg)
+        return segment_result, loss_result
     
     return segment_result
 
