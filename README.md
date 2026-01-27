@@ -118,20 +118,144 @@ python train.py --config '{nano/small/medium/large}'
 
 ### Single-task
 
+Single-task training with advanced features including backbone freezing, EMA, and TensorBoard visualization.
+
 ```shell
-python train_singletask.py --config '{nano/small/medium/large}' --task '{"DA"/"LL"}'  # DA for drivable area, LL for lane line 
+# Basic training
+python train_singletask.py \
+    --config large \
+    --task LL \
+    --batch_size 16 \
+    --max_epochs 100
+
+# Advanced training with pretrained weights and backbone freezing
+CUDA_VISIBLE_DEVICES=0 nohup python train_singletask.py \
+    --task LL \
+    --resume ../tmp/large.pth \
+    --config large \
+    --batch_size 8 \
+    --max_epochs 100 \
+    --num_workers 12 \
+    --savedir ./checkpoints/checkpoints_curb_large_freeze_50 \
+    --hyp ./hyperparameters/twinlitev2_hyper.yaml \
+    --ema \
+    --freeze_epochs 50 \
+    --num_vis 4 \
+    --verbose > ./nohup_logs/train.log 2>&1 &
 ```
+
+**Training Arguments:**
+
+| Argument | Description | Default |
+|----------|-------------|---------|
+| `--config` | Model configuration (nano/small/medium/large) | nano |
+| `--task` | Task type: DA (Drivable Area) or LL (Lane Line/Curb) | - |
+| `--resume` | Path to pretrained weights (.pth) or checkpoint (.tar) | - |
+| `--batch_size` | Batch size for training | 16 |
+| `--max_epochs` | Maximum number of training epochs | 100 |
+| `--freeze_epochs` | Epochs to freeze backbone (0=no freeze, -1=freeze forever) | 0 |
+| `--ema` | Enable Exponential Moving Average | False |
+| `--num_vis` | Number of validation images to visualize in TensorBoard | 4 |
+| `--savedir` | Directory to save checkpoints and logs | ./testv3 |
+| `--hyp` | Path to hyperparameters YAML file | ./hyperparameters/twinlitev2_hyper.yaml |
+| `--verbose` | Show training progress bar | False |
 
 ## Evaluation
 
+### Multi-task Evaluation
+
 ```shell
 python val.py --config '{nano/small/medium/large}' --weight 'pretrained/{nano/small/medium/large}.pth'
+```
+
+### Single-task Evaluation
+
+Support for single checkpoint or batch evaluation with TensorBoard logging.
+
+```shell
+# Single checkpoint validation
+python val_singletask.py \
+    --weight ./checkpoints/model_99.pth \
+    --config large \
+    --task LL \
+    --verbose
+
+# Batch mode: evaluate all checkpoints and save to TensorBoard
+CUDA_VISIBLE_DEVICES=0 python val_singletask.py \
+    --checkpoint_dir ./checkpoints/checkpoints_curb_large_freeze_50 \
+    --config large \
+    --task LL \
+    --num_vis 8 \
+    --batch_all
+```
+
+**Validation Arguments:**
+
+| Argument | Description | Default |
+|----------|-------------|---------|
+| `--weight` | Path to single model weights | - |
+| `--checkpoint_dir` | Directory containing checkpoint files for batch mode | - |
+| `--batch_all` | Enable batch mode to process all model_*.pth files | False |
+| `--num_vis` | Number of images to visualize in TensorBoard | 4 |
+| `--tensorboard_dir` | TensorBoard directory to append results | - |
+| `--epoch` | Epoch number for TensorBoard logging | - |
+
+## Evaluation Metrics
+
+The following metrics are computed during validation and logged to TensorBoard:
+
+| Metric | Formula | Description |
+|--------|---------|-------------|
+| **Accuracy** | (Sensitivity + Specificity) / 2 | Balanced accuracy for foreground/background |
+| **IoU** | TP / (TP + FP + FN) | Intersection over Union for foreground class |
+| **mIoU** | mean(IoU_bg, IoU_fg) | Mean IoU across all classes |
+| **Precision** | TP / (TP + FP) | Accuracy of positive predictions |
+| **Recall** | TP / (TP + FN) | Proportion of actual positives correctly identified |
+| **Dice/F1** | 2×TP / (2×TP + FP + FN) | Harmonic mean of Precision and Recall |
+
+## TensorBoard Visualization
+
+Training and validation metrics are automatically logged to TensorBoard.
+
+**Supported Metrics:**
+
+- **Training**: TverskyLoss, FocalLoss, TotalLoss, LearningRate
+- **Validation**: Accuracy, IoU, mIoU, Precision, Recall, Dice
+- **Visualization**: Prediction overlays (Original | GT | Prediction)
+
+**View TensorBoard:**
+
+```shell
+# Using the provided script
+bash scripts/view_tensorboard.sh
+
+# Or manually
+tensorboard --logdir=./checkpoints/checkpoints_curb_large/tensorboard --port=6006 --bind_all
 ```
 
 ## Demo
 
 ```shell
 python demo.py --config '{nano/small/medium/large}' --weight 'pretrained/{nano/small/medium/large}.pth' --source 'pretrained/{images/videos}'
+```
+
+## Project Structure
+
+```
+TwinLiteNetPlus/
+├── scripts/
+│   ├── train.sh              # Training script examples
+│   ├── view_tensorboard.sh   # TensorBoard visualization script
+│   └── optuna_search.sh      # Hyperparameter search script
+├── hyperparameters/
+│   └── twinlitev2_hyper.yaml # Hyperparameter configuration
+├── checkpoints/              # Saved model checkpoints
+│   └── */tensorboard/        # TensorBoard logs
+├── nohup_logs/               # Training log files
+├── train_singletask.py       # Single-task training script
+├── val_singletask.py         # Single-task validation script
+├── demo_singletask.py        # Single-task demo script
+└── optuna_search.py          # Hyperparameter optimization
 ```
 
 
