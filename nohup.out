@@ -1,0 +1,54 @@
+Found 100 checkpoints to process
+Epochs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99]
+============================================================
+TensorBoard logs will be saved to: ./checkpoints/checkpoints_curb_large_freeze_100/tensorboard
+
+============================================================
+Processing epoch 0: model_0.pth
+============================================================
+Model configuration: large
+Task: LL (Lane Line/Curb)
+Total network parameters: 1913559
+Validation samples: 844
+--------------------------------------------------
+Loading weights from: ./checkpoints/checkpoints_curb_large_freeze_100/model_0.pth
+val_singletask.py:113: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  model.load_state_dict(torch.load(args.weight))
+Traceback (most recent call last):
+  File "val_singletask.py", line 306, in <module>
+    batch_validation(args)
+  File "val_singletask.py", line 208, in batch_validation
+    segment_results = validation(args, writer=writer, epoch=epoch)
+  File "val_singletask.py", line 117, in validation
+    segment_results = val_one(val_loader, model, half=args.half, args=args)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/utils/_contextlib.py", line 116, in decorate_context
+    return func(*args, **kwargs)
+  File "/workspace/lane/TwinLiteNetPlus/utils.py", line 269, in val_one
+    output = model(input)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1553, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1562, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/workspace/lane/TwinLiteNetPlus/model/model.py", line 469, in forward
+    out_encoder,inp1,inp2=self.encoder(input)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1553, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1562, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/workspace/lane/TwinLiteNetPlus/model/model.py", line 389, in forward
+    output0 = self.level1(input)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1553, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1562, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/workspace/lane/TwinLiteNetPlus/model/model.py", line 151, in forward
+    output = self.conv(input)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1553, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1562, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/conv.py", line 458, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+  File "/root/miniconda3/envs/TWN/lib/python3.8/site-packages/torch/nn/modules/conv.py", line 454, in _conv_forward
+    return F.conv2d(input, weight, bias, self.stride,
+KeyboardInterrupt

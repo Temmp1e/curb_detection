@@ -1,0 +1,116 @@
+Optuna Hyperparameter Search Report
+============================================================
+Task: LL
+Model: small
+Total trials: 20
+Best trial: 13
+Best IoU: 0.5685
+
+Best hyperparameters:
+  lr: 0.00019204746356556572
+  weight_decay: 0.0003451690022823211
+  batch_size: 8
+  warmup_epochs: 2
+
+============================================================
+All trials:
+  Trial 1: IoU=0.3145 (COMPLETE)
+    lr: 7.922455227399298e-05
+    weight_decay: 1.5913290854747423e-05
+    batch_size: 16
+    warmup_epochs: 0
+  Trial 2: IoU=0.5128 (COMPLETE)
+    lr: 0.00014105356253449634
+    weight_decay: 3.90573754641021e-05
+    batch_size: 4
+    warmup_epochs: 3
+  Trial 3: IoU=0.5523 (COMPLETE)
+    lr: 0.0001944011115970946
+    weight_decay: 2.9520411085955483e-06
+    batch_size: 16
+    warmup_epochs: 3
+  Trial 4: IoU=0.3740 (COMPLETE)
+    lr: 7.409224796138976e-05
+    weight_decay: 3.1331738169259464e-05
+    batch_size: 16
+    warmup_epochs: 3
+  Trial 5: IoU=0.5353 (COMPLETE)
+    lr: 9.511953249596295e-05
+    weight_decay: 2.3788698064006342e-05
+    batch_size: 4
+    warmup_epochs: 0
+  Trial 6: IoU=0.1625 (PRUNED)
+    lr: 8.684542800851879e-05
+    weight_decay: 2.437473597483218e-06
+    batch_size: 16
+    warmup_epochs: 1
+  Trial 7: IoU=0.0624 (PRUNED)
+    lr: 8.63059038226726e-05
+    weight_decay: 5.210186723244244e-05
+    batch_size: 32
+    warmup_epochs: 0
+  Trial 8: IoU=0.2426 (PRUNED)
+    lr: 0.00013068829048295456
+    weight_decay: 2.161995874249597e-06
+    batch_size: 16
+    warmup_epochs: 0
+  Trial 9: IoU=0.2117 (PRUNED)
+    lr: 0.00018014184859477389
+    weight_decay: 1.061395046697883e-05
+    batch_size: 32
+    warmup_epochs: 2
+  Trial 10: IoU=0.2691 (PRUNED)
+    lr: 0.00013598160951733013
+    weight_decay: 1.7444542163330757e-06
+    batch_size: 16
+    warmup_epochs: 2
+  Trial 11: IoU=0.5499 (COMPLETE)
+    lr: 0.00019904338440336882
+    weight_decay: 0.00040763811689852834
+    batch_size: 8
+    warmup_epochs: 3
+  Trial 12: IoU=0.1952 (PRUNED)
+    lr: 5.345234916060614e-05
+    weight_decay: 0.0005830646902117053
+    batch_size: 8
+    warmup_epochs: 3
+  Trial 13: IoU=0.5685 (COMPLETE)
+    lr: 0.00019204746356556572
+    weight_decay: 0.0003451690022823211
+    batch_size: 8
+    warmup_epochs: 2
+  Trial 14: IoU=0.3530 (PRUNED)
+    lr: 0.00016302362469836933
+    weight_decay: 0.00016419016187941426
+    batch_size: 8
+    warmup_epochs: 2
+  Trial 15: IoU=0.3539 (PRUNED)
+    lr: 0.00011440214622300177
+    weight_decay: 6.748122191794279e-06
+    batch_size: 8
+    warmup_epochs: 1
+  Trial 16: IoU=0.3917 (PRUNED)
+    lr: 0.00016285588715669915
+    weight_decay: 0.00013011320195637594
+    batch_size: 8
+    warmup_epochs: 2
+  Trial 17: IoU=0.5263 (PRUNED)
+    lr: 0.00019752180897098382
+    weight_decay: 0.0009227544219093539
+    batch_size: 4
+    warmup_epochs: 1
+  Trial 18: IoU=0.0478 (PRUNED)
+    lr: 0.00011749694611442436
+    weight_decay: 4.270877877435184e-06
+    batch_size: 32
+    warmup_epochs: 3
+  Trial 19: IoU=0.3572 (PRUNED)
+    lr: 0.0001597613679541867
+    weight_decay: 9.505834625768462e-05
+    batch_size: 8
+    warmup_epochs: 2
+  Trial 20: IoU=0.1259 (PRUNED)
+    lr: 6.017700625090532e-05
+    weight_decay: 1.2464887384838865e-06
+    batch_size: 16
+    warmup_epochs: 3

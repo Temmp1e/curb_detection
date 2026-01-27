@@ -11,6 +11,7 @@ from const import *
 import yaml
 import matplotlib
 import matplotlib.pyplot as plt
+import cv2
 
 
 LOGGING_NAME="custom"
@@ -240,7 +241,13 @@ def val_one(val_loader=None, model=None, half=False, args=None, criterion=None):
         criterion: 损失函数（可选，用于计算验证 loss）
     
     Returns:
-        segment_result: (accuracy, IoU, mIoU)
+        segment_result: dict containing metrics:
+            - accuracy: Balanced accuracy (Sensitivity + Specificity) / 2
+            - iou: Foreground IoU
+            - miou: Mean IoU (background + foreground)
+            - precision: TP / (TP + FP)
+            - recall: TP / (TP + FN)
+            - dice: Dice coefficient / F1 score
         loss_result: (tversky_loss, focal_loss, total_loss) 或 None
     """
     model.eval()
@@ -250,6 +257,9 @@ def val_one(val_loader=None, model=None, half=False, args=None, criterion=None):
     acc_seg = AverageMeter()
     IoU_seg = AverageMeter()
     mIoU_seg = AverageMeter()
+    precision_seg = AverageMeter()
+    recall_seg = AverageMeter()
+    dice_seg = AverageMeter()
     
     # Loss meters
     tversky_loss_meter = AverageMeter()
@@ -284,12 +294,25 @@ def val_one(val_loader=None, model=None, half=False, args=None, criterion=None):
         acc = RE.lineAccuracy()
         IoU = RE.IntersectionOverUnion()
         mIoU = RE.meanIntersectionOverUnion()
+        precision = RE.precision()
+        recall = RE.recall()
+        dice = RE.dice()
 
         acc_seg.update(acc, input.size(0))
         IoU_seg.update(IoU, input.size(0))
         mIoU_seg.update(mIoU, input.size(0))
+        precision_seg.update(precision, input.size(0))
+        recall_seg.update(recall, input.size(0))
+        dice_seg.update(dice, input.size(0))
 
-    segment_result = (acc_seg.avg, IoU_seg.avg, mIoU_seg.avg)
+    segment_result = {
+        'accuracy': acc_seg.avg,
+        'iou': IoU_seg.avg,
+        'miou': mIoU_seg.avg,
+        'precision': precision_seg.avg,
+        'recall': recall_seg.avg,
+        'dice': dice_seg.avg,
+    }
     
     # 返回 loss 结果（如果计算了的话）
     if criterion is not None:
@@ -304,3 +327,175 @@ def save_checkpoint(state, filenameCheckpoint='checkpoint.pth.tar'):
 
 def netParams(model):
     return np.sum([np.prod(parameter.size()) for parameter in model.parameters()])
+
+
+def create_visualization_grid(images, targets, predictions, num_samples=4):
+    """Create a visualization grid with original image, GT mask, and prediction.
+    
+    Creates a side-by-side comparison grid: [Original | GT Overlay | Prediction Overlay]
+    
+    Args:
+        images: Tensor of shape (N, C, H_img, W), values in [0, 255], RGB format
+                H_img is typically 384
+        targets: Tensor of shape (N, 2, H_mask, W), binary segmentation masks
+                H_mask is typically 360
+        predictions: Tensor of shape (N, 2, H_pred, W), model output logits
+                H_pred is typically 384 (same as image)
+        num_samples: Number of samples to visualize (default: 4)
+    
+    Returns:
+        Numpy array of shape (H_grid, W_grid, 3) containing the visualization grid,
+        or None if no valid samples
+    """
+    batch_size = images.shape[0]
+    num_samples = min(num_samples, batch_size)
+    
+    if num_samples == 0:
+        return None
+    
+    # Color for overlay (green for segmentation)
+    overlay_color = np.array([0, 255, 0], dtype=np.uint8)  # Green
+    alpha = 0.5  # Overlay transparency
+    
+    visualization_rows = []
+    
+    # Get dimensions
+    img_h = images.shape[2]   # 384
+    mask_h = targets.shape[2]  # 360
+    pred_h = predictions.shape[2]  # 384
+    
+    # Calculate padding for cropping image and prediction to match mask height
+    img_pad_top = (img_h - mask_h) // 2  # 12
+    pred_pad_top = (pred_h - mask_h) // 2  # 12
+    
+    for i in range(num_samples):
+        # Get original image: (C, H, W) -> (H, W, C), convert to uint8
+        img = images[i].cpu().numpy()
+        img = np.transpose(img, (1, 2, 0)).astype(np.uint8)  # (H, W, C), RGB
+        
+        # Crop image to match mask height (remove top and bottom padding)
+        img_cropped = img[img_pad_top:img_pad_top + mask_h, :, :]
+        
+        # Get GT mask: use channel 1 (foreground)
+        gt_mask = targets[i, 1].cpu().numpy()  # (H_mask, W)
+        gt_mask = (gt_mask > 0.5).astype(np.uint8)
+        
+        # Get prediction mask: argmax over channels, then crop to match mask height
+        pred_logits = predictions[i].cpu()
+        pred_full = torch.argmax(pred_logits, dim=0).numpy().astype(np.uint8)  # (H_pred, W)
+        pred_mask = pred_full[pred_pad_top:pred_pad_top + mask_h, :]  # (H_mask, W)
+        
+        # Create overlay images
+        img_with_gt = _create_overlay(img_cropped.copy(), gt_mask, overlay_color, alpha)
+        img_with_pred = _create_overlay(img_cropped.copy(), pred_mask, overlay_color, alpha)
+        
+        # Concatenate horizontally: [Original | GT | Prediction]
+        row = np.concatenate([img_cropped, img_with_gt, img_with_pred], axis=1)
+        visualization_rows.append(row)
+    
+    # Stack all rows vertically
+    grid = np.concatenate(visualization_rows, axis=0)
+    
+    return grid
+
+
+def _create_overlay(image, mask, color, alpha=0.5):
+    """Create an overlay of mask on image.
+    
+    Args:
+        image: Numpy array of shape (H, W, 3), RGB format
+        mask: Numpy array of shape (H, W), binary mask (0 or 1)
+        color: Numpy array of shape (3,), RGB color for overlay
+        alpha: Transparency of overlay (0-1)
+    
+    Returns:
+        Numpy array of shape (H, W, 3) with overlay applied
+    """
+    overlay = image.copy()
+    mask_indices = mask > 0
+    
+    # Apply colored overlay where mask is positive
+    for c in range(3):
+        overlay[:, :, c] = np.where(
+            mask_indices,
+            (1 - alpha) * image[:, :, c] + alpha * color[c],
+            image[:, :, c]
+        )
+    
+    return overlay.astype(np.uint8)
+
+
+def visualize_to_tensorboard(writer, images, targets, predictions, epoch, 
+                              num_samples=4, tag_prefix='Val'):
+    """Log visualization grid to TensorBoard.
+    
+    Args:
+        writer: TensorBoard SummaryWriter
+        images: Tensor of shape (N, C, H, W), values in [0, 255]
+        targets: Tensor of shape (N, 2, H, W), binary segmentation masks
+        predictions: Tensor of shape (N, 2, H, W), model output logits
+        epoch: Current epoch number (used as global step)
+        num_samples: Number of samples to visualize (default: 4)
+        tag_prefix: Prefix for TensorBoard tag (default: 'Val')
+    """
+    grid = create_visualization_grid(images, targets, predictions, num_samples)
+    
+    if grid is not None:
+        # Convert to TensorBoard format: (H, W, C) -> (C, H, W)
+        grid_tensor = torch.from_numpy(grid).permute(2, 0, 1)
+        writer.add_image(f'{tag_prefix}/Predictions', grid_tensor, epoch)
+
+
+@torch.no_grad()
+def get_visualization_samples(val_loader, model, num_samples=4, device='cuda'):
+    """Get visualization samples from validation loader.
+    
+    Extracts a fixed number of samples from the beginning of validation set
+    for consistent visualization across epochs.
+    
+    Args:
+        val_loader: Validation DataLoader
+        model: Neural network model (in eval mode)
+        num_samples: Number of samples to get (default: 4)
+        device: Device for inference (default: 'cuda')
+    
+    Returns:
+        Tuple of (images, targets, predictions) tensors
+    """
+    model.eval()
+    
+    images_list = []
+    targets_list = []
+    predictions_list = []
+    
+    collected = 0
+    for _, input_batch, target_batch in val_loader:
+        batch_size = input_batch.shape[0]
+        needed = num_samples - collected
+        
+        if needed <= 0:
+            break
+        
+        # Take only what we need from this batch
+        take = min(batch_size, needed)
+        
+        input_tensor = input_batch[:take].to(device).float() / 255.0
+        
+        with torch.no_grad():
+            output = model(input_tensor)
+        
+        # Store original images (before normalization) for visualization
+        images_list.append(input_batch[:take])
+        targets_list.append(target_batch[:take])
+        predictions_list.append(output[:take].cpu())
+        
+        collected += take
+    
+    if collected == 0:
+        return None, None, None
+    
+    images = torch.cat(images_list, dim=0)
+    targets = torch.cat(targets_list, dim=0)
+    predictions = torch.cat(predictions_list, dim=0)
+    
+    return images, targets, predictions

@@ -5,10 +5,21 @@
 使用方法:
     python optuna_search.py --task LL --config small --n_trials 20 --epochs_per_trial 30
 
+#在预训练模型上继续训练
     CUDA_VISIBLE_DEVICES=4 nohup python optuna_search.py --task LL --config large --n_trials 20 --epochs_per_trial 20 --resume ../tmp/large.pth  --ema > ./nohup_logs/optuna_search_large_20.log 2>&1 &
     CUDA_VISIBLE_DEVICES=5 nohup python optuna_search.py --task LL --config large --n_trials 20 --epochs_per_trial 30 --resume ../tmp/large.pth  --ema > ./nohup_logs/optuna_search_large_30.log 2>&1 &
     CUDA_VISIBLE_DEVICES=6 nohup python optuna_search.py --task LL --config large --n_trials 20 --epochs_per_trial 50 --resume ../tmp/large.pth  --ema > ./nohup_logs/optuna_search_large_50.log 2>&1 &
     CUDA_VISIBLE_DEVICES=7 nohup python optuna_search.py --task LL --config large --n_trials 20 --epochs_per_trial 100 --resume ../tmp/large.pth  --ema > ./nohup_logs/optuna_search_large_100.log 2>&1 &
+
+#从头训练
+# 加载预训练权重large  
+    CUDA_VISIBLE_DEVICES=5 nohup python optuna_search.py --task LL --config large --n_trials 20 --epochs_per_trial 30   --ema > ./optuna_nohup_logs/optuna_search_large_30_V2.log 2>&1 &
+    CUDA_VISIBLE_DEVICES=6 nohup python optuna_search.py --task LL --config large --n_trials 20 --epochs_per_trial 50   --ema > ./optuna_nohup_logs/optuna_search_large_50_V2.log 2>&1 &
+    CUDA_VISIBLE_DEVICES=7 nohup python optuna_search.py --task LL --config large --n_trials 20 --epochs_per_trial 100   --ema > ./optuna_nohup_logs/optuna_search_large_100_V2.log 2>&1 &
+# 加载预训练权重small
+    CUDA_VISIBLE_DEVICES=5 nohup python optuna_search.py --task LL --config small --n_trials 20 --epochs_per_trial 30   --ema > ./optuna_nohup_logs/optuna_search_small_30_V2.log 2>&1 &
+    CUDA_VISIBLE_DEVICES=6 nohup python optuna_search.py --task LL --config small --n_trials 20 --epochs_per_trial 50   --ema > ./optuna_nohup_logs/optuna_search_small_50_V2.log 2>&1 &
+    CUDA_VISIBLE_DEVICES=7 nohup python optuna_search.py --task LL --config small --n_trials 20 --epochs_per_trial 100   --ema > ./optuna_nohup_logs/optuna_search_small_100_V2.log 2>&1 &
 
 搜索的参数:
     - lr: 学习率
@@ -139,8 +150,8 @@ def train_with_hyperparams(args, hyp, trial=None):
             valLoader, ema.ema if use_ema else model, args=args, criterion=criteria
         )
         
-        val_iou = segment_results[1]  # IoU
-        val_miou = segment_results[2]  # mIoU
+        val_iou = segment_results['iou']  # IoU
+        val_miou = segment_results['miou']  # mIoU
         
         if val_iou > best_iou:
             best_iou = val_iou
@@ -176,16 +187,16 @@ def objective(trial, args, base_hyp):
     # ==================== 搜索空间定义 ====================
     
     # 1. Learning Rate (对数均匀分布)
-    hyp['lr'] = trial.suggest_float('lr', 1e-5, 1e-3, log=True)
+    hyp['lr'] = trial.suggest_float('lr', 5e-5, 2e-4, log=True)
     
     # 2. Weight Decay (对数均匀分布)
     hyp['weight_decay'] = trial.suggest_float('weight_decay', 1e-6, 1e-3, log=True)
     
     # 3. Batch Size (离散选择)
-    args.batch_size = trial.suggest_categorical('batch_size', [8, 16, 32])
+    args.batch_size = trial.suggest_categorical('batch_size', [4, 8, 16, 32])
     
     # 4. Warmup Epochs
-    hyp['warmup_epochs'] = trial.suggest_int('warmup_epochs', 0, 5)
+    hyp['warmup_epochs'] = trial.suggest_int('warmup_epochs', 0, 3)
     
     # # 5. Tversky Loss alpha (用于车道线任务)
     # if args.task == "LL":

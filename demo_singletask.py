@@ -21,13 +21,33 @@ import shutil
 
 使用示例：
 # 测试车道线检测 (LL) - small 模型
-python demo_singletask.py --task LL --config small --weight ./checkpoints_curb_small/model_99.pth --source ../tmp/example.mp4 --save-dir inference/output_ll_small
+python demo_singletask.py --task LL --config small --weight ./checkpoints/checkpoints_curb_small_v2/model_99.pth --source ../tmp/example.mp4 --save-dir inference/output_ll_small
 
 # 测试可行驶区域 (DA) - small 模型
 python demo_singletask.py --task DA --config small --weight ./checkpoints_da_small/model_99.pth --source ../tmp/example.mp4 --save-dir inference/output_da_small
 
 # 测试 nano 模型
 python demo_singletask.py --task LL --config nano --weight ../tmp/nano_ll.pth --source ../tmp/example.mp4 --save-dir inference/output_ll_nano
+
+# v3测试
+# large
+python demo_singletask.py --task LL --config large --weight ./checkpoints/checkpoints_curb_large_v3/model_99.pth --source ../tmp/cycle.mp4 --save-dir inference/output_ll_large
+
+# large constant lr
+python demo_singletask.py --task LL --config large --weight ./checkpoints/checkpoints_curb_large_constant_lr_v3/model_99.pth --source ../tmp/cycle.mp4 --save-dir inference/output_ll_large
+
+python demo_singletask.py --task LL --config large --weight ./checkpoints/checkpoints_curb_large_8bs/model_19.pth --source ../tmp/cycle.mp4 --save-dir inference/output_ll_large
+python demo_singletask.py --task LL --config small --weight ./checkpoints/checkpoints_curb_small_8bs/model_19.pth --source ../tmp/cycle.mp4 --save-dir inference/output_ll_small
+
+# optuna search large 30 epoch from scratch
+python demo_singletask.py --task LL --config large --weight ./checkpoints/optuna_search_large_30_from_scratch/model_29.pth --source ../tmp/test_videos/ --save-dir inference/output_ll_large
+# optuna search large 50 epoch from scratch
+python demo_singletask.py --task LL --config large --weight ./checkpoints/optuna_search_large_50_from_scratch/model_49.pth --source ../tmp/test_videos/ --save-dir inference/output_ll_large
+# optuna search large 100 epoch from scratch
+python demo_singletask.py --task LL --config large --weight ./checkpoints/optuna_search_large_100_from_scratch/model_99.pth --source ../tmp/test_videos/ --save-dir inference/output_ll_large
+
+# small
+python demo_singletask.py --task LL --config small --weight ./checkpoints/checkpoints_curb_small_v3/model_99.pth --source ../tmp/cycle.mp4 --save-dir inference/output_ll_small
 """
 
 

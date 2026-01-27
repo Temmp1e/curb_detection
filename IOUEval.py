@@ -73,6 +73,31 @@ class SegmentationMetric(object):
         tp, fp, fn, tn = self._get_values()
         return tn / (tn + fp + 1e-12)
 
+    def precision(self):
+        """Precision = TP / (TP + FP).
+        
+        Measures the accuracy of positive predictions.
+        """
+        tp, fp, fn, tn = self._get_values()
+        return tp / (tp + fp + 1e-12)
+
+    def recall(self):
+        """Recall = TP / (TP + FN).
+        
+        Measures the proportion of actual positives correctly identified.
+        Same as sensitivity.
+        """
+        return self.sensitivity()
+
+    def dice(self):
+        """Dice coefficient / F1 score = 2*TP / (2*TP + FP + FN).
+        
+        Harmonic mean of precision and recall.
+        Equivalent to 2 * Precision * Recall / (Precision + Recall).
+        """
+        tp, fp, fn, tn = self._get_values()
+        return (2 * tp) / (2 * tp + fp + fn + 1e-12)
+
     def pixelAccuracy(self):
         # return all class overall pixel accuracy
         # acc = (TP + TN) / (TP + TN + FP + TN)

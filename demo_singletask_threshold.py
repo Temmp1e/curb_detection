@@ -20,6 +20,7 @@ python demo_singletask_threshold.py --task LL --config small \
 python demo_singletask_threshold.py --task LL --config small \
     --weight ./checkpoints_curb_small/model_99.pth \
     --source ../tmp/example.mp4 \
+    --save-dir inference/output_ll_small\    
     --threshold 0.3
 """
 

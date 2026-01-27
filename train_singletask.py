@@ -10,7 +10,8 @@ from torch.utils.tensorboard import SummaryWriter
 
 from model.model import SingleLiteNetPlus
 from loss import SigleLoss
-from utils import train, val_one, netParams, save_checkpoint, poly_lr_scheduler
+from utils import (train, val_one, netParams, save_checkpoint, poly_lr_scheduler,
+                   get_visualization_samples, visualize_to_tensorboard)
 import BDD100K
 
 '''
@@ -128,7 +129,8 @@ def train_net(args, hyp):
     # Resume training from checkpoint
     if args.resume and os.path.isfile(args.resume):
         if args.resume.endswith(".tar"):
-            print(f"=> Loading checkpoint '{args.resume}'")
+            # 完整 checkpoint：恢复训练状态（epoch, optimizer 等）
+            print(f"=> Loading full checkpoint '{args.resume}'")
             checkpoint = torch.load(args.resume)
             start_epoch = checkpoint['epoch']
             model.load_state_dict(checkpoint['state_dict'])
@@ -137,8 +139,30 @@ def train_net(args, hyp):
                 ema.updates = checkpoint['updates']
             optimizer.load_state_dict(checkpoint['optimizer'])
             print(f"=> Loaded checkpoint '{args.resume}' (epoch {checkpoint['epoch']})")
+        elif args.resume.endswith(".pth"):
+            # 预训练权重：部分加载（支持 TwinLiteNetPlus -> SingleLiteNetPlus）
+            print(f"=> Loading pretrained weights '{args.resume}'")
+            checkpoint = torch.load(args.resume, map_location='cpu')
+            # 处理不同格式的 checkpoint
+            if isinstance(checkpoint, dict) and 'state_dict' in checkpoint:
+                pretrained_dict = checkpoint['state_dict']
+            else:
+                pretrained_dict = checkpoint
+            
+            model_dict = model.state_dict()
+            # 只加载形状匹配的层
+            pretrained_dict = {k: v for k, v in pretrained_dict.items() 
+                              if k in model_dict and v.shape == model_dict[k].shape}
+            model_dict.update(pretrained_dict)
+            model.load_state_dict(model_dict)
+            print(f"=> Loaded {len(pretrained_dict)}/{len(model_dict)} layers from pretrained weights")
+            
+            # 同步到 EMA 模型
+            if use_ema and ema is not None:
+                ema.ema.load_state_dict(model.state_dict())
+                print("=> EMA model synchronized with pretrained weights")
         else:
-            print(f"=> No valid checkpoint found at '{args.resume}'")
+            print(f"=> Unsupported checkpoint format: '{args.resume}'")
     
     scaler = torch.cuda.amp.GradScaler()
     
@@ -178,21 +202,36 @@ def train_net(args, hyp):
         
         # Log validation metrics to TensorBoard
         if args.task == "DA":
-            print(f"Driving Area Segment: mIOU({segment_results[2]:.3f})")
-            writer.add_scalar('Val/Accuracy', segment_results[0], epoch)
-            writer.add_scalar('Val/IoU', segment_results[1], epoch)
-            writer.add_scalar('Val/mIoU', segment_results[2], epoch)
+            print(f"Driving Area Segment: mIOU({segment_results['miou']:.3f})")
         else:
-            print(f"Lane Line Segment: Acc({segment_results[0]:.3f}) IOU({segment_results[1]:.3f})")
-            writer.add_scalar('Val/Accuracy', segment_results[0], epoch)
-            writer.add_scalar('Val/IoU', segment_results[1], epoch)
-            writer.add_scalar('Val/mIoU', segment_results[2], epoch)
+            print(f"Lane Line Segment: Acc({segment_results['accuracy']:.3f}) "
+                  f"IoU({segment_results['iou']:.3f}) Dice({segment_results['dice']:.3f})")
+        
+        # Log all metrics to TensorBoard
+        writer.add_scalar('Val/Accuracy', segment_results['accuracy'], epoch)
+        writer.add_scalar('Val/IoU', segment_results['iou'], epoch)
+        writer.add_scalar('Val/mIoU', segment_results['miou'], epoch)
+        writer.add_scalar('Val/Precision', segment_results['precision'], epoch)
+        writer.add_scalar('Val/Recall', segment_results['recall'], epoch)
+        writer.add_scalar('Val/Dice', segment_results['dice'], epoch)
         
         # Log validation loss to TensorBoard
         print(f"Val Loss: TverskyLoss({val_loss_results[0]:.4f}) FocalLoss({val_loss_results[1]:.4f}) TotalLoss({val_loss_results[2]:.4f})")
         writer.add_scalar('Val/TverskyLoss', val_loss_results[0], epoch)
         writer.add_scalar('Val/FocalLoss', val_loss_results[1], epoch)
         writer.add_scalar('Val/TotalLoss', val_loss_results[2], epoch)
+        
+        # Visualize validation predictions to TensorBoard
+        if args.num_vis > 0:
+            eval_model = ema.ema if use_ema else model
+            images, targets, predictions = get_visualization_samples(
+                valLoader, eval_model, num_samples=args.num_vis, device='cuda'
+            )
+            if images is not None:
+                visualize_to_tensorboard(
+                    writer, images, targets, predictions, epoch,
+                    num_samples=args.num_vis, tag_prefix='Val'
+                )
         
         torch.save(ema.ema.state_dict(), model_file_name) if use_ema else torch.save(model.state_dict(), model_file_name)
         
@@ -224,6 +263,8 @@ if __name__ == '__main__':
     parser.add_argument('--run_name', type=str, default='', help='Name for this training run (for TensorBoard)')
     parser.add_argument('--freeze_epochs', type=int, default=0, 
                         help='Number of epochs to freeze backbone. 0=no freeze, -1=freeze forever')
+    parser.add_argument('--num_vis', type=int, default=4,
+                        help='Number of validation images to visualize in TensorBoard (default: 4, 0 to disable)')
     args = parser.parse_args()
     
     with open(args.hyp, errors='ignore') as f:
